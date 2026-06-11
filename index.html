@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Test TTD BMN</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+.page-wrapper{
+    padding:20px;
+}
+
+.form-card{
+    max-width:900px;
+    margin:auto;
+    background:#fff;
+    border-radius:16px;
+    overflow:hidden;
+    box-shadow:0 8px 25px rgba(0,0,0,.08);
+}
+
+.form-header{
+    background:#0d6efd;
+    color:#fff;
+    padding:20px;
+}
+
+.form-body{
+    padding:20px;
+}
+
+.item-row{
+    border:1px solid #ddd;
+    border-radius:12px;
+    padding:12px;
+    margin-bottom:12px;
+    background:#fafafa;
+}
+
+.qty-box{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.qty-btn{
+    width:36px;
+    height:36px;
+    border:none;
+    border-radius:8px;
+    background:#0d6efd;
+    color:#fff;
+}
+
+.qty-number{
+    min-width:25px;
+    text-align:center;
+    font-weight:600;
+}
+
+.camera-box{
+    border:2px dashed #ccc;
+    padding:20px;
+    border-radius:12px;
+    text-align:center;
+    background:#fafafa;
+}
+
+.preview-img{
+    width:100px;
+    margin-top:10px;
+    border-radius:8px;
+}
+
+.signature-box{
+    border:2px dashed #ccc;
+    border-radius:12px;
+    height:180px;
+    width:100%;
+    touch-action:none;
+    background:#fff;
+}
+
+.btn-add{
+    margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container mt-4">
+<div class="form-card">
+
+<!-- HEADER -->
+<div class="form-header">
+    <h4>Form Pengambilan Barang BMN (TEST TTD)</h4>
+</div>
+
+<div class="form-body">
+
+<form>
+
+<!-- NAMA -->
+<div class="mb-3">
+    <label>Nama Pegawai</label>
+    <input type="text" class="form-control">
+</div>
+
+<!-- BARANG -->
+<div class="mb-3">
+    <label>Barang</label>
+
+    <div id="barangContainer"></div>
+
+    <button type="button" class="btn btn-outline-primary btn-add" onclick="tambahBarang()">
+        + Tambah barang
+    </button>
+</div>
+
+<!-- FOTO -->
+<div class="mb-3">
+    <label>Foto Barang</label>
+    <input type="file" id="fotoInput" class="form-control">
+    <img id="preview" class="preview-img d-none">
+</div>
+
+<!-- TTD -->
+<div class="mb-3">
+    <label>Tanda Tangan</label>
+
+    <canvas id="signature-pad" class="signature-box"></canvas>
+
+    <input type="hidden" id="signature">
+
+    <button type="button" class="btn btn-secondary mt-2" id="clear-signature">
+        Hapus
+    </button>
+</div>
+
+<button class="btn btn-primary w-100" type="button">
+    Submit (TEST)
+</button>
+
+</form>
+
+</div>
+</div>
+</div>
+
+<script>
+
+// ===== BARANG STATIC =====
+let optionBarang = `
+<option value="Laptop">Laptop</option>
+<option value="Printer">Printer</option>
+<option value="Monitor">Monitor</option>
+<option value="Keyboard">Keyboard</option>
+<option value="Mouse">Mouse</option>
+`;
+
+let itemIndex = 0;
+
+function tambahBarang(){
+
+    itemIndex++;
+
+    const html = `
+    <div class="item-row" id="item-${itemIndex}">
+
+        <div class="row g-2 align-items-center">
+
+            <div class="col-6">
+                <select class="form-select">
+                    <option>Pilih barang</option>
+                    ${optionBarang}
+                </select>
+            </div>
+
+            <div class="col-3 text-center">
+                <div class="qty-number" id="qty-${itemIndex}">1</div>
+            </div>
+
+            <div class="col-3">
+                <button type="button" class="btn btn-danger w-100" onclick="hapusBarang(${itemIndex})">
+                    Hapus
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+    `;
+
+    document.getElementById("barangContainer").insertAdjacentHTML("beforeend", html);
+}
+
+tambahBarang();
+
+function hapusBarang(id){
+    document.getElementById("item-" + id).remove();
+}
+
+// ===== FOTO PREVIEW =====
+document.getElementById("fotoInput").addEventListener("change", function(e){
+
+    const file = e.target.files[0];
+
+    if(file){
+        const reader = new FileReader();
+
+        reader.onload = function(ev){
+            const img = document.getElementById("preview");
+            img.src = ev.target.result;
+            img.classList.remove("d-none");
+        };
+
+        reader.readAsDataURL(file);
+    }
+});
+
+// ===== SIGNATURE FIX MOBILE =====
+const canvas = document.getElementById("signature-pad");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas(){
+    const ratio = window.devicePixelRatio || 1;
+
+    canvas.width = canvas.offsetWidth * ratio;
+    canvas.height = canvas.offsetHeight * ratio;
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#000";
+}
+
+resizeCanvas();
+
+let drawing = false;
+
+function pos(e){
+    const r = canvas.getBoundingClientRect();
+
+    if(e.touches){
+        return {
+            x: e.touches[0].clientX - r.left,
+            y: e.touches[0].clientY - r.top
+        };
+    }
+
+    return {
+        x: e.clientX - r.left,
+        y: e.clientY - r.top
+    };
+}
+
+function start(e){
+    e.preventDefault();
+    drawing = true;
+
+    const p = pos(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+}
+
+function move(e){
+    if(!drawing) return;
+    e.preventDefault();
+
+    const p = pos(e);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+}
+
+function stop(){
+    drawing = false;
+    document.getElementById("signature").value = canvas.toDataURL();
+}
+
+canvas.addEventListener("mousedown", start);
+canvas.addEventListener("mousemove", move);
+canvas.addEventListener("mouseup", stop);
+canvas.addEventListener("mouseleave", stop);
+
+canvas.addEventListener("touchstart", start, {passive:false});
+canvas.addEventListener("touchmove", move, {passive:false});
+canvas.addEventListener("touchend", stop);
+
+document.getElementById("clear-signature").addEventListener("click", function(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    document.getElementById("signature").value = "";
+});
+
+window.addEventListener("resize", resizeCanvas);
+
+</script>
+
+</body>
+</html>
